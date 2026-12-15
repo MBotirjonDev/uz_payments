@@ -9,8 +9,9 @@ import 'models.dart';
 ///
 /// It verifies the MD5 `sign_string` with your secret key in constant time,
 /// checks the service id, amount (exactly, in tiyin, no floating point), order
-/// and prepare records, handles repeats and Click-side failures, and builds the
-/// JSON reply Click expects.
+/// and prepare records (a Complete must match the `click_trans_id` of its
+/// Prepare), handles repeats and Click-side failures, and builds the JSON reply
+/// Click expects.
 ///
 /// Use one instance for both URLs (or one shared URL); the `action` field
 /// tells Prepare (0) from Complete (1).
@@ -112,9 +113,15 @@ class ClickMerchantHandler {
       ClickPrepare? prepare;
       if (req.action == 1) {
         prepare = await backend.findPrepare(req.merchantPrepareId!);
-        if (prepare == null || prepare.orderId != order.id) {
+        // The prepare must belong to this order and to this Click transaction:
+        // a Complete for one payment must never confirm another one's prepare.
+        if (prepare == null || prepare.orderId != order.id || prepare.clickTransId != req.clickTransId) {
           return MerchantResponse.json(
               reply(ClickErrorCode.transactionNotFound, 'Transaction does not exist', confirmId: prepareId));
+        }
+        if (prepare.cancelled) {
+          return MerchantResponse.json(
+              reply(ClickErrorCode.transactionCancelled, 'Transaction cancelled', confirmId: prepareId));
         }
       }
 

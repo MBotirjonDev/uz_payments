@@ -28,12 +28,27 @@ class ClickOrder {
 
 /// The record your backend creates on a successful Prepare.
 class ClickPrepare {
-  const ClickPrepare({required this.id, required this.orderId, required this.clickTransId});
+  const ClickPrepare({
+    required this.id,
+    required this.orderId,
+    required this.clickTransId,
+    this.cancelled = false,
+  });
 
   /// Your prepare id, sent to Click as `merchant_prepare_id`.
   final int id;
   final String orderId;
+
+  /// The Click transaction this prepare belongs to. A Complete must carry the
+  /// same `click_trans_id`, otherwise it is answered with `-6`.
   final int clickTransId;
+
+  /// `true` once [ClickBackend.cancel] ran for this prepare (Click reported a
+  /// failed payment). A cancelled prepare can never be completed.
+  final bool cancelled;
+
+  /// Returns a copy marked as cancelled.
+  ClickPrepare asCancelled() => ClickPrepare(id: id, orderId: orderId, clickTransId: clickTransId, cancelled: true);
 }
 
 /// A verified Prepare or Complete request from Click.
@@ -85,6 +100,12 @@ abstract class ClickBackend {
   /// Marks the order paid. Returns your confirm id (`merchant_confirm_id`).
   Future<int> complete(ClickOrder order, ClickPrepare prepare, ClickRequest request);
 
-  /// Click reported a failed or cancelled payment: release the reservation.
+  /// Click reported a failed or cancelled payment. Mark the prepare record
+  /// cancelled (so [findPrepare] returns it with [ClickPrepare.cancelled] set)
+  /// and release the reservation, leaving the order payable so the customer
+  /// can try again with a new Click transaction.
+  ///
+  /// Set the order to [ClickOrderStatus.cancelled] only when the order itself
+  /// is cancelled in your shop, not because one payment attempt failed.
   Future<void> cancel(ClickOrder order, ClickPrepare prepare, ClickRequest request);
 }

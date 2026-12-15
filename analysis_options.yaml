@@ -9,3 +9,8 @@ linter:
   rules:
     - prefer_final_locals
     - unawaited_futures
+
+# The project uses 120-column lines. Recording it here makes `dart format .`
+# (and pub.dev's scoring) use the same width as CI.
+formatter:
+  page_width: 120

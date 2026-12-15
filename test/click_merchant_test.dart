@@ -11,6 +11,7 @@ void main() {
 
   Map<String, String> fields({
     int action = 0,
+    String clickTransId = '123456789',
     String amount = '1000.00',
     String order = 'order-197',
     String? prepareId,
@@ -20,7 +21,7 @@ void main() {
     String? sign,
   }) {
     final f = {
-      'click_trans_id': '123456789',
+      'click_trans_id': clickTransId,
       'service_id': service,
       'click_paydoc_id': '555',
       'merchant_trans_id': order,
@@ -137,12 +138,40 @@ void main() {
     expect((await send(fields(action: 1, prepareId: '77')))['error'], equals(-6));
   });
 
-  test('Complete with error < 0 from Click cancels the order → -9', () async {
+  test('Complete with error < 0 from Click cancels that payment → -9', () async {
     final p = await send(fields());
     final r = await send(fields(action: 1, prepareId: '${p['merchant_prepare_id']}', error: '-5017'));
     expect(r['error'], equals(-9));
-    expect(backend.status['order-197'], equals(ClickOrderStatus.cancelled));
+    expect(r['merchant_confirm_id'], equals(p['merchant_prepare_id']));
+    expect(backend.prepares[p['merchant_prepare_id']]!.cancelled, isTrue);
+    // A repeat of either Complete for the cancelled payment stays -9.
+    expect(
+        (await send(fields(action: 1, prepareId: '${p['merchant_prepare_id']}', error: '-5017')))['error'], equals(-9));
     expect((await send(fields(action: 1, prepareId: '${p['merchant_prepare_id']}')))['error'], equals(-9));
+    expect(backend.status['order-197'], isNull);
+  });
+
+  test('after a failed payment the customer can pay the order again', () async {
+    final p1 = await send(fields());
+    await send(fields(action: 1, prepareId: '${p1['merchant_prepare_id']}', error: '-5017'));
+    final p2 = await send(fields(clickTransId: '987654321'));
+    expect(p2['error'], equals(0));
+    expect(p2['merchant_prepare_id'], isNot(equals(p1['merchant_prepare_id'])));
+    final r = await send(fields(clickTransId: '987654321', action: 1, prepareId: '${p2['merchant_prepare_id']}'));
+    expect(r['error'], equals(0));
+    expect(backend.status['order-197'], equals(ClickOrderStatus.paid));
+  });
+
+  test("Complete with another payment's prepare id → -6, nothing is paid", () async {
+    final p = await send(fields());
+    final r = await send(fields(clickTransId: '111', action: 1, prepareId: '${p['merchant_prepare_id']}'));
+    expect(r['error'], equals(-6));
+    expect(backend.status['order-197'], isNull);
+  });
+
+  test('an order the shop cancelled → -9 on Prepare', () async {
+    backend.status['order-197'] = ClickOrderStatus.cancelled;
+    expect((await send(fields()))['error'], equals(-9));
   });
 
   test('an unsigned cancel is ignored', () async {
