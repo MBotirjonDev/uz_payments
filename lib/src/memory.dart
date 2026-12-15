@@ -80,7 +80,11 @@ class InMemoryPaymeBackend implements PaymeBackend {
 class InMemoryClickBackend implements ClickBackend {
   /// Orders by id, with their amount in tiyin.
   final Map<String, int> orders = {};
+
+  /// Order status by id; missing means [ClickOrderStatus.pending].
   final Map<String, ClickOrderStatus> status = {};
+
+  /// Prepare records by your `merchant_prepare_id`.
   final Map<int, ClickPrepare> prepares = {};
   var _seq = 0;
 
@@ -113,6 +117,7 @@ class InMemoryClickBackend implements ClickBackend {
 
   @override
   Future<void> cancel(ClickOrder order, ClickPrepare prepare, ClickRequest request) async {
-    status[order.id] = ClickOrderStatus.cancelled;
+    // Only this payment attempt fails; the order stays payable for a retry.
+    prepares[prepare.id] = prepare.asCancelled();
   }
 }

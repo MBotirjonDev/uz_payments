@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://pub.dev/packages/uz_payments"><img src="https://img.shields.io/pub/v/uz_payments?logo=dart" alt="pub.dev"></a>
   <a href="https://github.com/MBotirjonDev/uz_payments/actions/workflows/ci.yml"><img src="https://github.com/MBotirjonDev/uz_payments/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-52%20passing-brightgreen" alt="52 tests">
+  <img src="https://img.shields.io/badge/tests-55%20passing-brightgreen" alt="55 tests">
   <img src="https://img.shields.io/badge/dependencies-0-blue" alt="zero dependencies">
   <img src="https://img.shields.io/badge/dart-%3E%3D3.3-0175C2?logo=dart" alt="Dart 3.3+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
@@ -42,7 +42,7 @@ The existing Dart packages only build the payment link. **uz_payments implements
 
 ```yaml
 dependencies:
-  uz_payments: ^0.1.0
+  uz_payments: ^0.2.0
 ```
 
 or run `dart pub add uz_payments` (`flutter pub add uz_payments` in a Flutter app).
@@ -168,7 +168,8 @@ class MyPaymeBackend implements PaymeBackend {
 - MD5 `sign_string` verified in constant time *before* anything touches your database
 - `service_id` must match yours; amount compared exactly in tiyin (`"1000"` equals `"1000.00"`, `"999.99"` does not)
 - Repeated Prepare returns the same `merchant_prepare_id`; repeated Complete returns `-4 Already paid`
-- A Complete carrying a Click error cancels the order (`-9`), but only if it is correctly signed
+- A Complete must match the `click_trans_id` of its Prepare, so one payment can never confirm another (`-6`)
+- A Complete carrying a Click error cancels that payment attempt (`-9`), only if it is correctly signed; the order stays payable so the customer can try again
 - Form-encoded or JSON body, every documented error code from `-1` to `-9`
 
 ## Security
@@ -185,16 +186,16 @@ class MyPaymeBackend implements PaymeBackend {
 2. In the Payme business cabinet, set the endpoint URL and copy the **test** key.
 3. Open `https://test.paycom.uz` and run the scenarios. `PaymeCheckout(merchantId: ..., test: true)` builds sandbox links.
 
-Run the package tests with `dart test` (52 tests covering every method and error path).
+Run the package tests with `dart test` (55 tests covering every method and error path).
 
 ## Roadmap
 
-- [x] Payme: checkout + full Merchant API
-- [x] Click: checkout + SHOP-API
-- [ ] Uzum Bank checkout and webhooks
-- [ ] Paynet
-- [ ] Payme Subscribe API (card tokenization, recurring payments)
-- [ ] Ready-made `shelf` and `dart_frog` adapters, Postgres backend example
+- ✅ Payme: checkout + full Merchant API
+- ✅ Click: checkout + SHOP-API
+- ⬜ Uzum Bank checkout and webhooks
+- ⬜ Paynet
+- ⬜ Payme Subscribe API (card tokenization, recurring payments)
+- ⬜ Ready-made `shelf` and `dart_frog` adapters, Postgres backend example
 
 Ideas and PRs are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -211,9 +212,9 @@ To'lov sahifasini ochish oson. Pul yo'qoladigan joy esa **merchant API**: Payme 
 Mavjud Dart paketlari faqat havola yasaydi. uz_payments esa Payme va Click'ning rasmiy PHP shablonlari asosida **serverdagi qismini to'liq bajaradi**:
 
 - **Payme Merchant API**: 7 ta metod, autentifikatsiya, 12 soatlik timeout, takroriy so'rovlarga bir xil javob, qaytarish (refund) qoidalari, xatolar ru/uz/en tilida.
-- **Click SHOP-API**: Prepare va Complete, MD5 imzo tekshiruvi, summani tiyingacha aniq solishtirish, takroriy so'rovlar.
+- **Click SHOP-API**: Prepare va Complete, MD5 imzo tekshiruvi, summani tiyingacha aniq solishtirish, takroriy so'rovlar. Complete faqat o'z Prepare'iga (bir xil `click_trans_id`) tegishli bo'lsa qabul qilinadi; muvaffaqiyatsiz to'lovdan keyin mijoz buyurtmani qayta to'lay oladi.
 - **Flutter uchun** faqat `checkout.dart`: ilovaga hech qanday maxfiy kalit kirmaydi.
-- **Hech qanday tashqi bog'liqlik yo'q**, 52 ta test.
+- **Hech qanday tashqi bog'liqlik yo'q**, 55 ta test.
 
 ```dart
 // Ilovada
